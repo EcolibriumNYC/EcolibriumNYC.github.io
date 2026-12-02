@@ -1,11 +1,16 @@
 # Wave, the graphical workbench for the labs. Only installed when you run
 # `mise install` in this folder, so the site itself doesn't need it.
 
+# Official release zips, with the SHA-256 GitHub publishes for each one.
 [tools."http:waveterm"]
 version = "0.14.5"
-url = "https://github.com/wavetermdev/waveterm/releases/download/v0.14.5/waveterm-linux-x64-0.14.5.zip"
-checksum = "sha256:5be787d010efb7b185fc1d961b35fb81da645467b81abd5882e2754f88f9a981"
-bin_path = "."   # the waveterm binary sits at the top of the zip
+
+[tools."http:waveterm".platforms]
+linux-x64 = { url = "https://github.com/wavetermdev/waveterm/releases/download/v0.14.5/waveterm-linux-x64-0.14.5.zip", checksum = "sha256:5be787d010efb7b185fc1d961b35fb81da645467b81abd5882e2754f88f9a981", bin_path = "." }
+linux-arm64 = { url = "https://github.com/wavetermdev/waveterm/releases/download/v0.14.5/waveterm-linux-arm64-0.14.5.zip", checksum = "sha256:90ebd0f2edbb8964c63473dd465aeb70148f9cdfc5ad85d47f6f7911dd381b0b", bin_path = "." }
+macos-arm64 = { url = "https://github.com/wavetermdev/waveterm/releases/download/v0.14.5/Wave-darwin-arm64-0.14.5.zip", checksum = "sha256:f38294f0b28ab84ca975084909fc5b208fb0d6a561601626b1087d246bb1cc0f", bin_path = "Wave.app/Contents/MacOS" }
+macos-x64 = { url = "https://github.com/wavetermdev/waveterm/releases/download/v0.14.5/Wave-darwin-x64-0.14.5.zip", checksum = "sha256:9c5037b00109d9a26bb31d71c6119b330fd4a2f288da61485491dfd751f364c0", bin_path = "Wave.app/Contents/MacOS" }
+windows-x64 = { url = "https://github.com/wavetermdev/waveterm/releases/download/v0.14.5/Wave-win32-x64-0.14.5.zip", checksum = "sha256:61d132770a5b44a4ab1d6f4fe111fcb270047b97ef0e6f2d4f7d93562eea79dd", bin_path = "." }
 
 [env]
 LABS_ROOT = "{{config_root}}/.."               # the repo, for widgets to find the labs
@@ -15,7 +20,8 @@ WAVETERM_NOPING = "1"                           # no diagnostics ping
 
 [tasks.wave]
 description = "Open Wave with the lab widgets"
-run = "waveterm"
+# The program is called something different on each OS.
+run = "{{ os(linux='waveterm', macos='Wave', windows='Wave.exe') }}"
 
 [tasks.ghidra-view]
 description = "Analyze a program with Ghidra and open it in a Wave pane"
