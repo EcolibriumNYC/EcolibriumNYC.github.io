@@ -5,6 +5,7 @@
 # Ghidra isn't in a package registry, so we pin its release download and the
 # SHA-256 the Ghidra team publishes with it.
 java = "temurin-21"   # the Java version Ghidra 12 needs
+zig = "0.17.1"        # the C compiler, the same on Linux, macOS, and Windows
 
 [tools."http:ghidra"]
 version = "12.1.4"

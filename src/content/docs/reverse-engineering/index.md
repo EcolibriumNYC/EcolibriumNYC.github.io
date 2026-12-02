@@ -87,48 +87,51 @@ int main(int argc, char *argv[]) {
 }
 ```
 
+A compiled program only runs on one platform: it's written in one CPU's instruction set, and it calls one operating system to do things like print text. We compile with [Zig](https://ziglang.org/), which handles both for whatever computer you're on, so the steps are the same on Linux, macOS, and Windows.
+
 Compile and run it:
 
 ```sh
-gcc -O0 -o secret secret.c    # compile unoptimized, easier to read
-./secret hello                # prints: Wrong password
-./secret ecolibrium           # prints: Access granted
+cd labs/reverse-engineering
+mise install zig              # just the compiler, pinned in mise.toml
+mise exec -- zig cc -O0 -fno-sanitize=undefined -o secret.exe secret.c   # compile unoptimized, without extra safety checks: easier to read
+./secret.exe hello            # prints: Wrong password
+./secret.exe ecolibrium       # prints: Access granted
 ```
 
-On macOS, run `xcode-select --install` first to get a compiler. On Windows, the easiest route is to use WSL (Windows Subsystem for Linux).
+Windows needs the `.exe` ending to run a program. On Linux and macOS it's just part of the name, so the same commands work everywhere.
 
 Before opening Ghidra, try the simplest reverse engineering tool there is:
 
 ```sh
-strings secret                # print all the readable text in the file
+strings secret.exe            # print all the readable text in the file
 ```
 
 The password is right there in the list. Anything written into a program as plain text ends up stored in the machine code.
 
 Now open it in Ghidra:
 
-1. Install and start Ghidra. In the site's repository, run:
+1. Install and start Ghidra. In the same `labs/reverse-engineering` folder, run:
 
    ```sh
-   cd labs/reverse-engineering
    mise install                  # Ghidra and its Java, about 1.2 GB
    mise run ghidra               # start Ghidra
    ```
 
    To install it without mise, follow Ghidra's official [Getting Started guide](https://github.com/NationalSecurityAgency/ghidra/blob/master/GhidraDocs/GettingStarted.md). It needs a Java JDK, and the guide lists the current version.
 2. Choose **File → New Project**, pick **Non-Shared Project**, and give it a folder and a name.
-3. Choose **File → Import File** and select `secret`. Accept the defaults.
-4. Double-click `secret` to open it. When Ghidra asks to analyze it, click **Yes** and accept the defaults.
+3. Choose **File → Import File** and select `secret.exe`. Accept the defaults.
+4. Double-click `secret.exe` to open it. When Ghidra asks to analyze it, click **Yes** and accept the defaults.
 5. In the **Symbol Tree** panel, open **Functions** and click `main` (on macOS it's called `_main`).
 6. The **Decompile** panel shows Ghidra's version of the C code. Find the `strcmp` call and the `"ecolibrium"` string, and compare them with your original. What survived? What's missing?
 
 For a real challenge, remove the function names and try again:
 
 ```sh
-strip secret                  # delete the names (symbols) from it
+mise exec -- zig cc -O0 -fno-sanitize=undefined -s -o secret.exe secret.c   # compile again, with the names (symbols) stripped out
 ```
 
-Import the stripped `secret` into Ghidra. `main` no longer has its name, so you have to find it some other way. Hint: search for the `"Wrong password"` text with **Search → For Strings**, then follow where it's used. Real firmware usually arrives like this, with no names at all.
+Import the stripped `secret.exe` into Ghidra. `main` no longer has its name, so you have to find it some other way. Hint: search for the `"Wrong password"` text with **Search → For Strings**, then follow where it's used. Real firmware usually arrives like this, with no names at all.
 
 ## Watch the network with Wireshark
 
