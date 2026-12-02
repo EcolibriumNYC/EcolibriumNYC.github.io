@@ -49,12 +49,16 @@ run = "{{config_root}}/fallback/novnc/ghidra-novnc.sh"
 # Run these only to change an asset, then check and commit the result.
 
 [tasks."assets:binaries"]
-description = "Rebuild the Reverse Engineering lab's programs from secret.c"
+description = "Rebuild the Reverse Engineering lab's programs from secret.c, with the lab's pinned Zig"
 dir = "{{config_root}}/../labs/reverse-engineering"
+# The same flags and names as the page, for one fixed platform (64-bit Intel/AMD Linux),
+# so anyone rebuilding them gets the same bytes. objcopy then removes the
+# debug info, which would otherwise record the builder's folders.
 run = """
 mkdir -p prebuilt
-gcc -O0 -o prebuilt/secret secret.c                        # as the page compiles it
-strip -o prebuilt/secret-stripped prebuilt/secret          # the same program, names removed
+mise exec -- zig cc -target x86_64-linux-gnu -O0 -fno-sanitize=undefined -o prebuilt/secret.exe secret.c
+objcopy --strip-debug prebuilt/secret.exe
+mise exec -- zig cc -target x86_64-linux-gnu -O0 -fno-sanitize=undefined -s -o prebuilt/secret-stripped.exe secret.c
 """
 
 [tasks."assets:capture"]
@@ -67,8 +71,8 @@ env = { NO_OPEN = "1" }
 run = """
 re={{config_root}}/../labs/reverse-engineering/prebuilt
 net={{config_root}}/../labs/networking
-OUT_DIR=$re {{config_root}}/instruments/ghidra/ghidra-view.sh $re/secret
-OUT_DIR=$re {{config_root}}/instruments/ghidra/ghidra-view.sh $re/secret-stripped
+OUT_DIR=$re {{config_root}}/instruments/ghidra/ghidra-view.sh $re/secret.exe
+OUT_DIR=$re {{config_root}}/instruments/ghidra/ghidra-view.sh $re/secret-stripped.exe
 OUT_DIR=$net {{config_root}}/instruments/tshark/tshark-view.sh $net/nslookup-and-ping.pcap
 rm -f $re/*.json $net/*.json                               # the views carry their own data
 """
