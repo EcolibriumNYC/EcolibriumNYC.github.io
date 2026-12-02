@@ -21,10 +21,11 @@ url = target if re.match(r"https?://", target) else Path(target).resolve().as_ur
 data_bin = Path(os.environ.get("WAVETERM_DATA_HOME", ".")) / "bin"
 wsh = shutil.which("wsh") or shutil.which("wsh", path=str(data_bin))
 
-# Wave's own shell setup trades a pane's one-time swap token for wsh's
-# credentials. A widget's command doesn't run that setup, so do the trade here.
-# wsh prints them as `export NAME=value` lines.
-if wsh and "WAVETERM_JWT" not in os.environ and os.environ.get("WAVETERM_SWAPTOKEN"):
+# wsh needs Wave's credentials and the pane's tab (WAVETERM_JWT, WAVETERM_TABID...).
+# Wave's own shell setup gets them by trading the pane's one-time swap token; a
+# widget's command doesn't run that setup, so do the trade here. wsh prints
+# them as `export NAME=value` lines.
+if wsh and "WAVETERM_TABID" not in os.environ and os.environ.get("WAVETERM_SWAPTOKEN"):
     out = subprocess.run([wsh, "token", os.environ["WAVETERM_SWAPTOKEN"], "bash"],
                          capture_output=True, text=True).stdout
     for name, value in re.findall(r"^export (\w+)=(.*)$", out, re.M):

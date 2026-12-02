@@ -7,6 +7,7 @@ Only the standard library, so it runs anywhere mise's Python does.
 """
 import json
 import os
+import re
 import platform
 import shutil
 import subprocess
@@ -40,7 +41,14 @@ for order, (key, w) in enumerate((k, v) for k, v in template.items() if not k.st
         continue
     if "web" in w:
         meta = {"view": "web", "url": w["web"]}
+    elif "page" in w:                            # a file in the repo, e.g. a ready-made view
+        meta = {"view": "web", "url": (root / w["page"]).as_uri()}
     else:
+        # Wave runs widget commands through the user's shell (bash, zsh, fish,
+        # PowerShell...). Plain words read the same in all of them, so allow
+        # nothing else: no quotes, $variables, &&, pipes or backslashes.
+        if not re.fullmatch(r"[\w./:-]+( [\w./:-]+)*", w["run"]):
+            sys.exit(f"Widget {key}: use only plain words in run, got: {w['run']}")
         meta = {"view": "term", "controller": "cmd", "cmd": w["run"],
                 "cmd:cwd": str(root / w["in"]), "cmd:shell": True}
         if w.get("interactive"):
