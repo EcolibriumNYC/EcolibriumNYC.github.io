@@ -28,3 +28,13 @@ description = "Analyze a program with Ghidra and open it in a Wave pane"
 usage = 'arg "<program>" help="The compiled program to take apart, e.g. ../labs/reverse-engineering/secret"'
 dir = "{{cwd}}"   # so the path is relative to where you ran it
 run = '{{config_root}}/instruments/ghidra/ghidra-view.sh "${usage_program}"'
+
+[tasks.net-view]
+description = "Capture (or open) network traffic, decode it with tshark, and open it in a Wave pane"
+usage = 'arg "[capture]" help="A .pcap or .pcapng file to open. Leave it out to record a fresh capture."'
+dir = "{{cwd}}"
+run = '{{config_root}}/instruments/tshark/tshark-view.sh ${usage_capture:+"$usage_capture"}'
+
+[tasks.ghidra-novnc]
+description = "Fallback: the full Ghidra desktop app in a Wave pane, through noVNC"
+run = "{{config_root}}/fallback/novnc/ghidra-novnc.sh"

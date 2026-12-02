@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packet view</title>
+<!-- A read-only view of one packet capture, decoded by tshark.
+     export.py fills in DATA below; nothing is loaded from the network. -->
+<style>
+  :root {
+    --paper: #fbf8f1; --ink: #2b2620; --muted: #7a7064; --rule: #e4dccb;
+    --panel: #ffffff; --amber: #b86e00; --blue: #2f6fb0; --green: #3c7d3c; --pink: #b0407a;
+    --sel: #f6e7c8;
+    /* one tint per layer, used for rows, the tree and the bytes */
+    --l-link: #ece6da; --l-net: #dce8f5; --l-tr: #dcefdc; --l-app: #f7e3c4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #22201c; --ink: #ece6da; --muted: #a39a8c; --rule: #3a362f;
+      --panel: #2a2722; --amber: #f0a73c; --blue: #7fb2e5; --green: #8cc98c; --pink: #e58bbb;
+      --sel: #4a3f2c;
+      --l-link: #35322c; --l-net: #24364a; --l-tr: #273d27; --l-app: #4a3a22;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, sans-serif;
+    display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+  header { display: flex; gap: 1rem; align-items: baseline; padding: .5rem .9rem; border-bottom: 1px solid var(--rule); }
+  header h1 { font: 600 1.05rem Georgia, serif; margin: 0; }
+  .meta, .hint { color: var(--muted); font-size: .85rem; }
+  .legend { margin-left: auto; display: flex; gap: .4rem; font-size: .78rem; }
+  .legend span { padding: .05rem .45rem; border-radius: 4px; }
+
+  /* What happened, before any packets */
+  #story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; padding: .6rem .9rem; }
+  .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: .45rem .7rem; min-width: 0; }
+  .card h2 { font: 600 .75rem system-ui; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .25rem; }
+  .card p { margin: 0 0 .3rem; font-size: .8rem; color: var(--muted); }
+  .card ul { list-style: none; margin: 0; padding: 0; font: 12.5px ui-monospace, monospace; }
+  .card li { padding: .1rem .3rem; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card li:hover { background: var(--sel); }
+  .card .to { color: var(--muted); }
+  .card.lookups h2 { color: var(--amber); } .card.plain h2 { color: var(--pink); } .card.enc h2 { color: var(--green); }
+
+  #bar { display: flex; gap: .4rem; align-items: center; padding: 0 .9rem .5rem; flex-wrap: wrap; }
+  #bar input {
+    padding: .3rem .5rem; border: 1px solid var(--rule); border-radius: 6px; width: 16rem;
+    background: var(--panel); color: var(--ink); font: inherit;
+  }
+  .chip { border: 1px solid var(--rule); background: var(--panel); color: var(--ink); border-radius: 999px; padding: .1rem .6rem; font: 12px system-ui; cursor: pointer; }
+  .chip.on { border-color: var(--amber); background: var(--sel); }
+
+  /* Packet list */
+  #list { overflow: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--panel); }
+  table { border-collapse: collapse; width: 100%; font: 12.5px ui-monospace, "JetBrains Mono", monospace; }
+  th { position: sticky; top: 0; background: var(--paper); text-align: left; font: 600 .72rem system-ui; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: .3rem .5rem; border-bottom: 1px solid var(--rule); }
+  td { padding: .12rem .5rem; white-space: nowrap; }
+  td.info { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 50%; }
+  tr { cursor: pointer; }
+  tr.link td { background: var(--l-link); } tr.net td { background: var(--l-net); }
+  tr.tr td { background: var(--l-tr); } tr.app td { background: var(--l-app); }
+  tr.on td { outline: 2px solid var(--amber); outline-offset: -2px; }
+  .num { text-align: right; color: var(--muted); }
+
+  /* Detail: the layers, and the bytes */
+  #detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
+  #detail > section { display: flex; flex-direction: column; min-height: 0; }
+  #detail > section + section { border-left: 1px solid var(--rule); }
+  h3 { font: 600 .75rem system-ui; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; padding: .4rem .9rem; border-bottom: 1px solid var(--rule); }
+  #tree, #bytes { overflow: auto; flex: 1; padding: .4rem .6rem; font: 12.5px/1.55 ui-monospace, "JetBrains Mono", monospace; background: var(--panel); }
+  details { margin: 0; }
+  details details, #tree .leaf { margin-left: 1.1rem; }
+  summary, .leaf { cursor: pointer; border-radius: 3px; padding: 0 .25rem; white-space: nowrap; }
+  summary:hover, .leaf:hover { background: var(--sel); }
+  .layer { border-left: 4px solid; margin: 0 0 .25rem; padding-left: .3rem; }
+  .layer > summary { font-weight: 600; }
+  .layer.link { border-color: var(--muted); } .layer.net { border-color: var(--blue); }
+  .layer.tr { border-color: var(--green); } .layer.app { border-color: var(--amber); } .layer.meta { border-color: var(--rule); }
+  .picked { background: var(--sel); outline: 1px solid var(--amber); }
+  #bytes .row { white-space: pre; }
+  #bytes .off { color: var(--muted); }
+  #bytes b { font-weight: normal; }
+  #bytes b.link { background: var(--l-link); } #bytes b.net { background: var(--l-net); }
+  #bytes b.tr { background: var(--l-tr); } #bytes b.app { background: var(--l-app); }
+  #bytes b.hl { background: var(--amber); color: var(--paper); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Packet view</h1>
+  <span class="meta" id="meta"></span>
+  <span class="legend">
+    <span style="background: var(--l-link)">link</span>
+    <span style="background: var(--l-net)">internet (IP)</span>
+    <span style="background: var(--l-tr)">transport (TCP/UDP)</span>
+    <span style="background: var(--l-app)">application</span>
+  </span>
+</header>
+<div id="story">
+  <div class="card lookups"><h2>Names looked up</h2><p>DNS turns names into addresses.</p><ul id="lookups"></ul></div>
+  <div class="card plain"><h2>Sent in plain text</h2><p>Anyone on the path can read these.</p><ul id="plain"></ul></div>
+  <div class="card enc"><h2>Encrypted</h2><p>Only the name shows; the contents don't.</p><ul id="enc"></ul></div>
+</div>
+<div id="bar">
+  <input id="filter" placeholder="Filter by address, protocol or info" autocomplete="off">
+  <span id="chips"></span>
+  <span class="hint" id="count"></span>
+</div>
+<div id="list"><table>
+  <thead><tr><th class="num">No.</th><th class="num">Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th class="num">Length</th><th>Info</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<div id="detail">
+  <section><h3 id="dtitle">Layers</h3><div id="tree"></div></section>
+  <section><h3>Bytes, colored by layer</h3><div id="bytes"></div></section>
+</div>
+<script>
+const DATA = /*DATA*/null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const byNo = new Map(DATA.packets.map((p) => [p.no, p]));
+
+// Which layer of the network a protocol belongs to.
+const LINK = new Set(["eth", "sll", "sll2", "null", "loop", "ethertype", "vlan", "wlan", "radiotap"]);
+const NET = new Set(["ip", "ipv6", "arp", "icmp", "icmpv6"]);
+const TRANSPORT = new Set(["tcp", "udp"]);
+const layerOf = (name) => name === "frame" ? "meta" : LINK.has(name) ? "link" : NET.has(name) ? "net" : TRANSPORT.has(name) ? "tr" : "app";
+const rowLayer = (p) => layerOf(p.stack.filter((n) => !["data", "ethertype"].includes(n)).at(-1) || "frame");
+
+let proto = "";      // the chip that's on, "" for all
+let current = null;  // the packet shown below
+
+function renderStory() {
+  const item = (no, html) => `<li data-no="${no}">${html}</li>`;
+  const s = DATA.story;
+  $("lookups").innerHTML = s.lookups.map((l) =>
+    item(l.packets[0], `${esc(l.name)} <span class="to">→ ${esc(l.answers.join(", ") || "no answer")}</span>`)).join("") || "<li>None</li>";
+  $("plain").innerHTML = s.plain.map((h) => item(h.packet, esc(h.request))).join("") || "<li>None</li>";
+  $("enc").innerHTML = s.encrypted.map((e) => item(e.packets[0], esc(e.name))).join("") || "<li>None</li>";
+}
+
+function renderChips() {
+  const counts = {};
+  DATA.packets.forEach((p) => counts[p.proto] = (counts[p.proto] || 0) + 1);
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  $("chips").innerHTML = [["", DATA.packets.length], ...top].map(([name, n]) =>
+    `<button class="chip${name === proto ? " on" : ""}" data-proto="${esc(name)}">${esc(name || "All")} ${n}</button>`).join(" ");
+}
+
+function renderList() {
+  const q = $("filter").value.toLowerCase();
+  const shown = DATA.packets.filter((p) => (!proto || p.proto === proto) &&
+    (!q || `${p.src} ${p.dst} ${p.proto} ${p.info}`.toLowerCase().includes(q)));
+  $("rows").innerHTML = shown.map((p) => `<tr class="${rowLayer(p)}${p.no === current ? " on" : ""}" data-no="${p.no}">
+    <td class="num">${p.no}</td><td class="num">${p.time.toFixed(3)}</td><td>${esc(p.src)}</td><td>${esc(p.dst)}</td>
+    <td>${esc(p.proto)}</td><td class="num">${p.len}</td><td class="info" title="${esc(p.info)}">${esc(p.info)}</td></tr>`).join("");
+  $("count").textContent = shown.length === DATA.packets.length ? "" : `${shown.length} of ${DATA.packets.length} shown`;
+}
+
+// The layers as a tree. Clicking a line highlights its bytes.
+function node(n, depth) {
+  const at = n.s ? ` data-p="${n.p}" data-s="${n.s}"` : "";
+  if (!n.c) return `<div class="leaf"${at}>${esc(n.t)}</div>`;
+  const kids = n.c.map((k) => node(k, depth + 1)).join("");
+  return `<details${depth === 0 ? "" : ""}><summary${at}>${esc(n.t)}</summary>${kids}</details>`;
+}
+
+function show(no) {
+  const p = byNo.get(no);
+  if (!p) return;
+  current = no;
+  document.querySelectorAll("#rows tr").forEach((tr) => tr.classList.toggle("on", +tr.dataset.no === no));
+  document.querySelector(`#rows tr[data-no="${no}"]`)?.scrollIntoView({ block: "nearest" });
+  $("dtitle").textContent = `Layers of packet ${no}: ${p.stack.filter((n) => n !== "ethertype").join(" › ")}`;
+
+  // Open the application layer, the one the packet is about; keep the rest folded.
+  const last = p.tree.length - 1;
+  $("tree").innerHTML = p.tree.map((l, i) => {
+    const at = l.s ? ` data-p="${l.p}" data-s="${l.s}"` : "";
+    const kids = (l.c || []).map((k) => node(k, 1)).join("");
+    return `<details class="layer ${layerOf(l.n)}"${i === last ? " open" : ""}><summary${at}>${esc(l.t)}</summary>${kids}</details>`;
+  }).join("");
+
+  // Color every byte by the innermost layer that covers it.
+  const bytes = p.bytes.match(/../g) || [];
+  const owner = new Array(bytes.length).fill("");
+  p.tree.forEach((l) => {
+    const kind = layerOf(l.n);
+    if (kind === "meta" || !l.s) return;
+    for (let i = l.p; i < Math.min(l.p + l.s, bytes.length); i++) owner[i] = kind;
+  });
+  let html = "";
+  for (let r = 0; r < bytes.length; r += 16) {
+    const idx = [...Array(Math.min(16, bytes.length - r)).keys()].map((k) => r + k);
+    const hex = idx.map((i) => `<b class="${owner[i]}" data-i="${i}">${bytes[i]}</b>`).join(" ");
+    const pad = "   ".repeat(16 - idx.length);
+    const text = idx.map((i) => {
+      const c = parseInt(bytes[i], 16);
+      return `<b class="${owner[i]}" data-i="${i}">${c >= 32 && c < 127 ? esc(String.fromCharCode(c)) : "·"}</b>`;
+    }).join("");
+    html += `<div class="row"><span class="off">${r.toString(16).padStart(4, "0")}</span>  ${hex}${pad}  ${text}</div>`;
+  }
+  $("bytes").innerHTML = html;
+  history.replaceState(null, "", "#" + no);
+}
+
+function pick(el) {
+  document.querySelectorAll(".picked").forEach((e) => e.classList.remove("picked"));
+  document.querySelectorAll("#bytes b.hl").forEach((b) => b.classList.remove("hl"));
+  el.classList.add("picked");
+  const p = +el.dataset.p, s = +el.dataset.s;
+  for (let i = p; i < p + s; i++) document.querySelectorAll(`#bytes b[data-i="${i}"]`).forEach((b) => b.classList.add("hl"));
+  document.querySelector(`#bytes b[data-i="${p}"]`)?.scrollIntoView({ block: "nearest" });
+}
+
+document.addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip");
+  if (chip) { proto = chip.dataset.proto; renderChips(); renderList(); return; }
+  const span = e.target.closest("[data-p]");
+  if (span && span.closest("#tree")) pick(span);   // the summary still toggles open/closed
+  const row = e.target.closest("[data-no]");
+  if (row) show(+row.dataset.no);
+});
+$("filter").addEventListener("input", renderList);
+
+$("title").textContent = DATA.capture;
+const end = DATA.packets.at(-1)?.time || 0;
+$("meta").textContent = `${DATA.packets.length} packets · ${end.toFixed(1)} seconds`;
+renderStory();
+renderChips();
+renderList();
+const start = +location.hash.slice(1);
+show(byNo.has(start) ? start
+  : DATA.story.lookups[0]?.packets[0] ?? DATA.packets[0]?.no);
+</script>
+</body>
+</html>

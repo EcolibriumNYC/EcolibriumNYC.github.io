@@ -53,5 +53,33 @@
         "cmd:shell": true
       }
     }
+  },
+  "lab-net-view": {
+    "display:order": 5,
+    "icon": "network-wired",
+    "label": "net view",
+    "description": "Networking: capture a DNS lookup and a web page, and open tshark's view of it in a pane",
+    "blockdef": {
+      "meta": {
+        "view": "term",
+        "controller": "cmd",
+        "cmd": "cd \"$LABS_ROOT/workbench\" && mise run net-view",
+        "cmd:shell": true
+      }
+    }
+  },
+  "lab-ghidra-novnc": {
+    "display:order": 6,
+    "icon": "display",
+    "label": "ghidra (web)",
+    "description": "Fallback: the full Ghidra app in a pane, through noVNC",
+    "blockdef": {
+      "meta": {
+        "view": "term",
+        "controller": "cmd",
+        "cmd": "cd \"$LABS_ROOT/workbench\" && mise run ghidra-novnc",
+        "cmd:shell": true
+      }
+    }
   }
 }

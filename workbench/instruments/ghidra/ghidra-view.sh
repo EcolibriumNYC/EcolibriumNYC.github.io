@@ -18,17 +18,5 @@ mise -C "$lab" exec -- "$ghidra/support/analyzeHeadless" "$proj" view \
   -deleteProject > "$proj.log" 2>&1 || { cat "$proj.log"; exit 1; }
 rm -f "$proj.log"
 
-out=$(realpath "$out")
-
-# Inside Wave, open the result in a new pane with wsh. Wave's own shell setup
-# trades the block's one-time swap token for wsh's credentials; a widget's
-# command doesn't run that setup, so do the same trade here.
-wsh=$(command -v wsh || echo "${WAVETERM_DATA_HOME:-$HOME/.local/share/waveterm}/bin/wsh")
-if [ -z "${WAVETERM_JWT:-}" ] && [ -n "${WAVETERM_SWAPTOKEN:-}" ] && [ -x "$wsh" ]; then
-  eval "$("$wsh" token "$WAVETERM_SWAPTOKEN" bash 2> /dev/null)" || true
-fi
-if [ -n "${WAVETERM_JWT:-}" ] && [ -x "$wsh" ] && "$wsh" web open "file://$out.html"; then
-  echo "Opened in a new pane."
-else
-  echo "Open file://$out.html in a browser"
-fi
+source "$here/../open-in-wave.sh"
+open_in_wave "$out.html"
