@@ -30,7 +30,7 @@ run = 'python "{{config_root}}/wave/open_pane.py"'
 
 [tasks.ghidra-view]
 description = "Analyze a program with Ghidra and open it in a Wave pane"
-usage = 'arg "<program>" help="The compiled program to take apart, e.g. ../labs/reverse-engineering/secret"'
+usage = 'arg "<program>" help="The compiled program to take apart, e.g. ../labs/reverse-engineering/secret.exe"'
 dir = "{{cwd}}"   # so the path is relative to where you ran it
 run = '{{config_root}}/instruments/ghidra/ghidra-view.sh "${usage_program}"'
 
@@ -48,31 +48,15 @@ run = "{{config_root}}/fallback/novnc/ghidra-novnc.sh"
 # so a lab opens with one click and needs nothing else installed.
 # Run these only to change an asset, then check and commit the result.
 
-[tasks."assets:binaries"]
-description = "Rebuild the Reverse Engineering lab's programs from secret.c, with the lab's pinned Zig"
-dir = "{{config_root}}/../labs/reverse-engineering"
-# The same flags and names as the page, for one fixed platform (64-bit Intel/AMD Linux),
-# so anyone rebuilding them gets the same bytes. objcopy then removes the
-# debug info, which would otherwise record the builder's folders.
-run = """
-mkdir -p prebuilt
-mise exec -- zig cc -target x86_64-linux-gnu -O0 -fno-sanitize=undefined -o prebuilt/secret.exe secret.c
-objcopy --strip-debug prebuilt/secret.exe
-mise exec -- zig cc -target x86_64-linux-gnu -O0 -fno-sanitize=undefined -s -o prebuilt/secret-stripped.exe secret.c
-"""
-
 [tasks."assets:capture"]
 description = "Re-record the Networking lab's capture (nslookup and ping), with made-up local addresses"
 run = "{{config_root}}/instruments/tshark/tshark-view.sh --record networking {{config_root}}/../labs/networking/nslookup-and-ping.pcap"
 
 [tasks."assets:views"]
-description = "Rebuild every lab asset's ready-made view (needs Ghidra and Podman)"
+description = "Rebuild every lab asset's ready-made view (needs Podman)"
 env = { NO_OPEN = "1" }
 run = """
-re={{config_root}}/../labs/reverse-engineering/prebuilt
 net={{config_root}}/../labs/networking
-OUT_DIR=$re {{config_root}}/instruments/ghidra/ghidra-view.sh $re/secret.exe
-OUT_DIR=$re {{config_root}}/instruments/ghidra/ghidra-view.sh $re/secret-stripped.exe
 OUT_DIR=$net {{config_root}}/instruments/tshark/tshark-view.sh $net/nslookup-and-ping.pcap
-rm -f $re/*.json $net/*.json                               # the views carry their own data
+rm -f $net/*.json                                          # the view carries its own data
 """
