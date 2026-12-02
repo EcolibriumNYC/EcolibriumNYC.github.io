@@ -1,0 +1,18 @@
+{
+  "_about": "The lab widgets in Wave's sidebar, top to bottom. launch.py turns these into Wave's own format with this computer's paths. Each one either shows a web page (web) or runs a command (run) in a folder (in, relative to the repo). only: limit a widget to some systems (linux, macos, windows).",
+
+  "lab-site":       { "label": "site",        "icon": "book-open",        "description": "The learning site, served from this repo",
+                      "web": "http://localhost:4321/" },
+  "lab-dev":        { "label": "dev",         "icon": "play",             "description": "Run the site locally (mise run dev)",
+                      "run": "mise run dev", "in": ".", "interactive": true },
+  "lab-ghidra":     { "label": "ghidra",      "icon": "magnifying-glass", "description": "Reverse Engineering: open the pinned Ghidra",
+                      "run": "mise run ghidra", "in": "labs/reverse-engineering" },
+  "lab-re-view":    { "label": "re view",     "icon": "microscope",       "description": "Reverse Engineering: Ghidra's view of secret",
+                      "run": "mise run open ../labs/reverse-engineering/prebuilt/secret.html", "in": "workbench" },
+  "lab-re-stripped":{ "label": "re stripped", "icon": "eraser",           "description": "Reverse Engineering: Ghidra's view of secret with its names stripped",
+                      "run": "mise run open ../labs/reverse-engineering/prebuilt/secret-stripped.html", "in": "workbench" },
+  "lab-net-view":   { "label": "net view",    "icon": "network-wired",    "description": "Networking: the packets from nslookup and ping",
+                      "run": "mise run open ../labs/networking/nslookup-and-ping.html", "in": "workbench" },
+  "lab-ghidra-web": { "label": "ghidra (web)", "icon": "display",         "description": "Fallback: the full Ghidra app in a pane, through noVNC (needs Podman)",
+                      "run": "mise run ghidra-novnc", "in": "workbench", "only": ["linux"] }
+}

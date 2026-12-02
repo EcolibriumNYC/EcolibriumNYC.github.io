@@ -26,5 +26,4 @@ java=$(mise -C "$lab" where java)
   -e JAVA_HOME=/opt/java "$image" /start.sh /opt/ghidra/ghidraRun > /dev/null
 
 for _ in $(seq 30); do curl -sf -o /dev/null "$url" && break; sleep 1; done
-source "$here/../../instruments/open-in-wave.sh"
-open_in_wave "$url"
+python "$here/../../wave/open_pane.py" "$url"

@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
                   "_ws.col.Protocol", "frame.len", "_ws.col.Info", "frame.protocols")
     story = fields("frame.number", "dns.flags.response", "dns.qry.name", "dns.a", "dns.aaaa",
                    "http.request.method", "http.host", "http.request.uri", "http.response.code",
-                   "tls.handshake.extensions_server_name")
+                   "tls.handshake.extensions_server_name", "icmp.type", "icmp.resptime", "ip.src")
     pdml = ET.fromstring(tshark("-T", "pdml"))
     raw = raw_frames(CAPTURE)
 
@@ -93,7 +93,7 @@ for row, xml, hexbytes in zip(cols, pdml.findall("packet"), raw):
     })
 
 # The story: what a person would want to know first, before reading packets.
-lookups, plain, encrypted = {}, [], {}
+lookups, plain, encrypted, pings = {}, [], {}, []
 for s in story:
     no = int(s["frame.number"])
     if s["dns.qry.name"] and s["dns.flags.response"] in ("1", "True"):
@@ -105,6 +105,8 @@ for s in story:
         plain.append({"packet": no, "request": f'{s["http.request.method"]} http://{s["http.host"]}{s["http.request.uri"]}'})
     if s["http.response.code"]:
         plain.append({"packet": no, "request": f'answer: {s["http.response.code"]}'})
+    if s["icmp.type"] == "0" and s["icmp.resptime"]:          # an echo reply, with its round trip
+        pings.append({"packet": no, "from": s["ip.src"], "ms": float(s["icmp.resptime"])})
     if s["tls.handshake.extensions_server_name"]:
         name = s["tls.handshake.extensions_server_name"]
         encrypted.setdefault(name, {"name": name, "packets": []})["packets"].append(no)
@@ -112,7 +114,8 @@ for s in story:
 result = {
     "capture": os.path.basename(source),
     "packets": packets,
-    "story": {"lookups": list(lookups.values()), "plain": plain, "encrypted": list(encrypted.values())},
+    "story": {"lookups": list(lookups.values()), "pings": pings, "plain": plain,
+              "encrypted": list(encrypted.values())},
 }
 
 with open(prefix + ".json", "w") as f:

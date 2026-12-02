@@ -16,3 +16,9 @@ run = "npm run dev"
 description = "Production build, then serve it locally; prints the local URL"
 depends = ["install"]
 run = ["npm run build", "npm run preview"]
+
+[tasks.wave]
+description = "Open the lab workbench (Wave); installs it the first time"
+# Wave and the workbench's tools live in workbench/mise.toml, so a plain
+# `mise install` here stays small. This installs them when first needed.
+run = ["mise -C workbench install", "mise -C workbench run wave"]

@@ -2,5 +2,5 @@
 # and the two commands the capture runs. Built once by tshark-view.sh.
 FROM docker.io/library/debian:trixie-slim
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      tshark python3 dnsutils curl ca-certificates \
+      tshark python3 dnsutils iputils-ping curl ca-certificates \
   && rm -rf /var/lib/apt/lists/*

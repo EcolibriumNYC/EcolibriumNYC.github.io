@@ -35,7 +35,7 @@
   .legend span { padding: .05rem .45rem; border-radius: 4px; }
 
   /* What happened, before any packets */
-  #story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; padding: .6rem .9rem; }
+  #story { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; padding: .6rem .9rem; }
   .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: .45rem .7rem; min-width: 0; }
   .card h2 { font: 600 .75rem system-ui; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .25rem; }
   .card p { margin: 0 0 .3rem; font-size: .8rem; color: var(--muted); }
@@ -43,7 +43,7 @@
   .card li { padding: .1rem .3rem; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card li:hover { background: var(--sel); }
   .card .to { color: var(--muted); }
-  .card.lookups h2 { color: var(--amber); } .card.plain h2 { color: var(--pink); } .card.enc h2 { color: var(--green); }
+  .card.lookups h2 { color: var(--amber); } .card.pings h2 { color: var(--blue); } .card.plain h2 { color: var(--pink); } .card.enc h2 { color: var(--green); }
 
   #bar { display: flex; gap: .4rem; align-items: center; padding: 0 .9rem .5rem; flex-wrap: wrap; }
   #bar input {
@@ -54,6 +54,8 @@
   .chip.on { border-color: var(--amber); background: var(--sel); }
 
   /* Packet list */
+  /* fixed rows, so hiding the cards doesn't shift the panes */
+  #list { grid-row: 4; } #detail { grid-row: 5; }
   #list { overflow: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--panel); }
   table { border-collapse: collapse; width: 100%; font: 12.5px ui-monospace, "JetBrains Mono", monospace; }
   th { position: sticky; top: 0; background: var(--paper); text-align: left; font: 600 .72rem system-ui; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: .3rem .5rem; border-bottom: 1px solid var(--rule); }
@@ -101,6 +103,7 @@
 </header>
 <div id="story">
   <div class="card lookups"><h2>Names looked up</h2><p>DNS turns names into addresses.</p><ul id="lookups"></ul></div>
+  <div class="card pings"><h2>Pings</h2><p>How long each reply took to come back.</p><ul id="pings"></ul></div>
   <div class="card plain"><h2>Sent in plain text</h2><p>Anyone on the path can read these.</p><ul id="plain"></ul></div>
   <div class="card enc"><h2>Encrypted</h2><p>Only the name shows; the contents don't.</p><ul id="enc"></ul></div>
 </div>
@@ -134,13 +137,21 @@ const rowLayer = (p) => layerOf(p.stack.filter((n) => !["data", "ethertype"].inc
 let proto = "";      // the chip that's on, "" for all
 let current = null;  // the packet shown below
 
+// Only the cards this capture has something for; hide the rest.
 function renderStory() {
   const item = (no, html) => `<li data-no="${no}">${html}</li>`;
   const s = DATA.story;
-  $("lookups").innerHTML = s.lookups.map((l) =>
-    item(l.packets[0], `${esc(l.name)} <span class="to">→ ${esc(l.answers.join(", ") || "no answer")}</span>`)).join("") || "<li>None</li>";
-  $("plain").innerHTML = s.plain.map((h) => item(h.packet, esc(h.request))).join("") || "<li>None</li>";
-  $("enc").innerHTML = s.encrypted.map((e) => item(e.packets[0], esc(e.name))).join("") || "<li>None</li>";
+  const fill = (id, items) => {
+    $(id).innerHTML = items.join("");
+    $(id).closest(".card").hidden = items.length === 0;
+  };
+  fill("lookups", s.lookups.map((l) =>
+    item(l.packets[0], `${esc(l.name)} <span class="to">→ ${esc(l.answers.join(", ") || "no answer")}</span>`)));
+  fill("pings", (s.pings || []).map((p) =>
+    item(p.packet, `${esc(p.from)} <span class="to">replied in ${p.ms.toFixed(1)} ms</span>`)));
+  fill("plain", s.plain.map((h) => item(h.packet, esc(h.request))));
+  fill("enc", s.encrypted.map((e) => item(e.packets[0], esc(e.name))));
+  $("story").hidden = !document.querySelector("#story .card:not([hidden])");
 }
 
 function renderChips() {
