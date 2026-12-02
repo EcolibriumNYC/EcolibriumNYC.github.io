@@ -1,0 +1,24 @@
+# Wave, the graphical workbench for the labs. Only installed when you run
+# `mise install` in this folder, so the site itself doesn't need it.
+
+[tools."http:waveterm"]
+version = "0.14.5"
+url = "https://github.com/wavetermdev/waveterm/releases/download/v0.14.5/waveterm-linux-x64-0.14.5.zip"
+checksum = "sha256:5be787d010efb7b185fc1d961b35fb81da645467b81abd5882e2754f88f9a981"
+bin_path = "."   # the waveterm binary sits at the top of the zip
+
+[env]
+LABS_ROOT = "{{config_root}}/.."               # the repo, for widgets to find the labs
+WAVETERM_CONFIG_HOME = "{{config_root}}/config" # our widgets and settings, kept in Git
+WAVETERM_DATA_HOME = "{{config_root}}/.data"    # Wave's own state, kept out of Git
+WAVETERM_NOPING = "1"                           # no diagnostics ping
+
+[tasks.wave]
+description = "Open Wave with the lab widgets"
+run = "waveterm"
+
+[tasks.ghidra-view]
+description = "Analyze a program with Ghidra and open it in a Wave pane"
+usage = 'arg "<program>" help="The compiled program to take apart, e.g. ../labs/reverse-engineering/secret"'
+dir = "{{cwd}}"   # so the path is relative to where you ran it
+run = '{{config_root}}/instruments/ghidra/ghidra-view.sh "${usage_program}"'

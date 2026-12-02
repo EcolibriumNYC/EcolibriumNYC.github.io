@@ -6,3 +6,7 @@ node_modules/
 
 # Programs compiled in the Reverse Engineering lab
 labs/reverse-engineering/secret
+
+# Wave's own state, and the Ghidra views made in workbench/
+workbench/.data/
+workbench/out/

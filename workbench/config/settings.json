@@ -1,0 +1,6 @@
+{
+  "autoupdate:channel": "latest",
+  "autoupdate:enabled": false,
+  "telemetry:enabled": false,
+  "web:openlinksinternally": true
+}
